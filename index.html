@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<!-- Viewport responsive para que se vea bien en móviles y tablets -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<!-- Título que aparece en la pestaña del navegador, personalizado para Marianela -->
+<title>Galaxy de Amor — Para Marianela Vega</title>
+
+<style>
+  /* ============================================
+     IMPORTACIÓN DE FUENTES DE GOOGLE FONTS
+     ============================================
+     - Pacifico: Fuente manuscrita elegante para títulos románticos
+     - Dancing Script: Caligrafía cursiva para frases flotantes
+     - Playfair Display: Serif elegante para textos formales
+  ============================================ */
+  @import url('https://fonts.googleapis.com/css2?family=Pacifico&family=Dancing+Script:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
+  
+  /* ============================================
+     RESET CSS BÁSICO
+     ============================================
+     Elimina márgenes y paddings por defecto del navegador
+     para tener control total del diseño
+  ============================================ */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  /* ============================================
+     ESTILOS BASE DEL BODY
+     ============================================
+     - overflow: hidden → Evita barras de scroll, es una experiencia inmersiva
+     - height: 100% → Ocupa toda la pantalla
+     - background: black → Fondo oscuro para resaltar las estrellas
+  ============================================ */
+  html, body { overflow: hidden; height: 100%; background: black; }
+  
+  /* ============================================
+     CANVAS WEBGL (DONDE SE RENDERIZA THREE.JS)
+     ============================================
+     - position: fixed → Se queda fijo mientras scrolleas (aunque aquí no hay scroll)
+     - top: 0; left: 0 → Colocado en esquina superior izquierda
+     - outline: none → Quita el borde azul al hacer clic
+  ============================================ */
+  .webgl { position: fixed; top: 0; left: 0; outline: none; }
+  
+  /* ============================================
+     CAPA DE UI (TEXTO SUPERPUESTO AL 3D)
+     ============================================
+     - position: fixed → Siempre visible
+     - pointer-events: none → Deja pasar los clics al canvas 3D debajo
+     - z-index: 10 → Por encima del canvas (z-index 0 por defecto)
+     - flex-direction: column → Apila elementos verticalmente
+     - justify-content: space-between → Uno arriba, otro abajo
+  ============================================ */
+  #ui-layer {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px;
+  }
+  
+  /* ============================================
+     TEXTO SUPERIOR DE LA UI
+     ============================================
+     - "Universo creado solo para ti"
+     - Dancing Script → Caligrafía romántica
+     - text-shadow: Efecto de brillo rosa alrededor del texto
+     - animation: pulse → Se enciende y apaga suavemente
+  ============================================ */
+  .top-text {
+    text-align: center;
+    color: #ffd1dc; /* Rosa pastel claro */
+    font-family: 'Dancing Script', cursive;
+    font-size: 2.2em;
+    text-shadow: 0 0 20px rgba(255,105,180,0.8), 0 0 40px rgba(255,20,147,0.5);
+    animation: pulse 3s ease-in-out infinite;
+    opacity: 0.9;
+  }
+  
+  /* ============================================
+     TEXTO INFERIOR DE LA UI
+     ============================================
+     - "Marianela Vega... mi galaxia favorita"
+     - Pacifico → Fuente manuscrita amigable
+     - animation: float → Se mueve arriba y abajo suavemente
+  ============================================ */
+  .bottom-text {
+    text-align: center;
+    color: #ffb6c1; /* Rosa claro */
+    font-family: 'Pacifico', cursive;
+    font-size: 1.8em;
+    text-shadow: 0 0 15px rgba(255,105,180,0.6);
+    animation: float 4s ease-in-out infinite;
+    opacity: 0.85;
+  }
+  
+  /* ============================================
+     ANIMACIÓN: PULSE (LATIDO/BRILLO)
+     ============================================
+     Hace que el texto cambie de opacidad y tamaño
+     simulando un latido o respiración
+     0% → Normal | 50% → Brillante y grande | 100% → Normal
+  ============================================ */
+  @keyframes pulse {
+    0%, 100% { opacity: 0.7; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.05); }
+  }
+  
+  /* ============================================
+     ANIMACIÓN: FLOAT (FLOTACIÓN)
+     ============================================
+     Mueve el texto verticalmente como si flotara en el espacio
+     0% → Posición original | 50% → Sube 10px | 100% → Vuelve
+  ============================================ */
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  
+  /* ============================================
+     PANTALLA DE INICIO (SPLASH SCREEN)
+     ============================================
+     - position: fixed → Cubre toda la pantalla
+     - background: radial-gradient → Degradado circular púrpura a negro
+     - z-index: 999 → Por encima de TODO (incluso UI)
+     - cursor: pointer → Indica que se puede hacer clic
+     - transition: Animación suave al desaparecer
+  ============================================ */
+  #inicio {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: radial-gradient(ellipse at center, #1a0033 0%, #000000 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    color: white;
+    cursor: pointer;
+    z-index: 999;
+    transition: opacity 1s ease, visibility 1s ease;
+  }
+  
+  /* ============================================
+     CLASE PARA OCULTAR LA PANTALLA DE INICIO
+     ============================================
+     Se añade vía JavaScript cuando el usuario hace clic
+     opacity: 0 → Transparente
+     visibility: hidden → No ocupa espacio ni recibe clics
+     pointer-events: none → Deja pasar eventos al fondo
+  ============================================ */
+  #inicio.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  
+  /* ============================================
+     CORAZÓN DE LA PANTALLA DE INICIO
+     ============================================
+     - font-size: 4em → Emoji grande
+     - animation: heartbeat → Late como un corazón real
+  ============================================ */
+  .inicio-heart {
+    font-size: 4em;
+    animation: heartbeat 1.5s ease-in-out infinite;
+    margin-bottom: 20px;
+  }
+  
+  /* ============================================
+     ANIMACIÓN: HEARTBEAT (LATIDO CARDÍACO)
+     ============================================
+     Simula el latido de un corazón:
+     0% → Normal | 25% → Contrae grande | 50% → Normal | 75% → Contrae pequeño
+  ============================================ */
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    25% { transform: scale(1.2); }
+    50% { transform: scale(1); }
+    75% { transform: scale(1.15); }
+  }
+  
+  /* ============================================
+     TÍTULO PRINCIPAL DE LA PANTALLA DE INICIO
+     ============================================
+     - "Para Marianela Vega"
+     - text-shadow doble: Brillo intenso rosa y magenta
+  ============================================ */
+  .inicio-title {
+    font-family: 'Pacifico', cursive;
+    font-size: 3em;
+    color: #ff69b4; /* Hot pink */
+    text-shadow: 0 0 30px #ff1493, 0 0 60px rgba(255,20,147,0.5);
+    margin-bottom: 10px;
+  }
+  
+  /* ============================================
+     SUBTÍTULO DE LA PANTALLA DE INICIO
+     ============================================
+     - "Mi estrella más brillante en este universo"
+  ============================================ */
+  .inicio-subtitle {
+    font-family: 'Dancing Script', cursive;
+    font-size: 2em;
+    color: #ffd1dc;
+    text-shadow: 0 0 20px rgba(255,105,180,0.6);
+    margin-bottom: 30px;
+  }
+  
+  /* ============================================
+     HINT/PISTA DE LA PANTALLA DE INICIO
+     ============================================
+     - "Toca aquí para entrar a tu galaxia..."
+     - animation: blink → Parpadea para llamar la atención
+     - Indica que debe hacer clic para comenzar (necesario para audio)
+  ============================================ */
+  .inicio-hint {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2em;
+    color: #aaa;
+    font-style: italic;
+    animation: blink 2s ease-in-out infinite;
+  }
+  
+  /* ============================================
+     ANIMACIÓN: BLINK (PARPADEO)
+     ============================================
+     Opacidad oscila entre 0.5 y 1 para indicar interactividad
+  ============================================ */
+  @keyframes blink {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+  
+  /* ============================================
+     PARTÍCULAS/ESTRELLAS DE LA PANTALLA DE INICIO
+     ============================================
+     - position: absolute → Se posicionan aleatoriamente
+     - border-radius: 50% → Forma circular
+     - animation: sparkle-fall → Caen desde arriba
+  ============================================ */
+  .sparkle {
+    position: absolute;
+    width: 4px; height: 4px;
+    background: white;
+    border-radius: 50%;
+    animation: sparkle-fall linear infinite;
+    opacity: 0.8;
+  }
+  
+  /* ============================================
+     ANIMACIÓN: SPARKLE-FALL (CAÍDA DE ESTRELLAS)
+     ============================================
+     Simula estrellas cayendo como lluvia:
+     - Empieza arriba de la pantalla (-100vh)
+     - Rota mientras cae
+     - Termina abajo y se desvanece
+  ============================================ */
+  @keyframes sparkle-fall {
+    0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================
+     CANVAS DONDE THREE.JS DIBUJA EL UNIVERSO 3D
+     ============================================
+     class="webgl" → Selector para JavaScript
+     Todo el contenido 3D (galaxia, estrellas, corazón) se renderiza aquí
+============================================ -->
+<canvas class="webgl"></canvas>
+
+<!-- ============================================
+     CAPA DE TEXTO SUPERPUESTA (UI OVERLAY)
+     ============================================
+     Contiene textos que flotan sobre el universo 3D
+     Separada en dos: arriba y abajo de la pantalla
+============================================ -->
+<div id="ui-layer">
+  <!-- Texto superior: Mensaje general romántico -->
+  <div class="top-text">✨ Universo creado solo para ti ✨</div>
+  <!-- Texto inferior: Nombre personalizado de Marianela -->
+  <div class="bottom-text">Marianela Vega... mi estrella mas hermosa 💫</div>
+</div>
+
+<!-- ============================================
+     AUDIO DE FONDO (MÚSICA ROMÁNTICA)
+     ============================================
+     - loop → Se repite infinitamente
+     - source src → URL del archivo de audio
+     - NOTA: Los navegadores bloquean autoplay, por eso se necesita
+       la pantalla de inicio para que el usuario active el audio
+============================================ -->
+<audio id="musica-fondo" loop>
+    <source src="https://github.com/codeninja543/codeninja5433/raw/refs/heads/main/WhatsApp%20Audio%202025-10-30%20at%2014.30.31.mpeg" type="audio/mpeg">
+</audio>
+
+<!-- ============================================
+     PANTALLA DE INICIO (SPLASH SCREEN)
+     ============================================
+     Aparece al cargar la página. Debe hacer clic para:
+     1. Ocultar esta pantalla
+     2. Iniciar la música (políticas de navegador)
+     3. Mostrar el universo 3D
+============================================ -->
+<div id="inicio">
+  <!-- Emoji de corazón con animación de latido -->
+  <div class="inicio-heart">💖</div>
+  <!-- Nombre de Marianela como título principal -->
+  <div class="inicio-title">Para Marianela Vega</div>
+  <!-- Subtítulo romántico -->
+  <div class="inicio-subtitle">Mi estrella más brillante en este universo</div>
+  <!-- Instrucción para el usuario -->
+  <div class="inicio-hint">Toca aquí para entrar a tu galaxia...</div>
+</div>
+
+<!-- ============================================
+     LIBRERÍAS EXTERNAS (CDN)
+     ============================================
+     1. Three.js → Motor de gráficos 3D WebGL
+     2. OrbitControls → Permite rotar la cámara con el mouse/dedo
+============================================ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+
+<script>
+/* ============================================
+   SECCIÓN 1: CONFIGURACIÓN DE LA ESCENA 3D
+   ============================================
+   - Scene: Contenedor de todos los objetos 3D
+   - FogExp2: Niebla exponencial para dar profundidad
+     (los objetos lejanos se desvanecen en la oscuridad)
+============================================ */
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x000011, 0.02);
+
+/* ============================================
+   SECCIÓN 2: ESTRELLAS DE FONDO
+   ============================================
+   Función: crearEstrellasFondo()
+   Propósito: Crea un campo de estrellas que rodea todo el universo
+   
+   Parámetros:
+   - starCount: 8000 estrellas (más que antes para densidad)
+   - positions: Coordenadas x,y,z de cada estrella
+   - colors: Color de cada estrella (tonos azulados/blancos)
+   - sizes: Tamaño variable para realismo
+   
+   Distribución: (Math.random() - 0.5) * 600
+   → Valores entre -300 y 300 en cada eje (universo grande)
+   
+   Colores: setHSL(0.75-0.95, 0.8, 0.9)
+   → Tono azul-morado, saturación alta, brillo alto
+   
+   Material: AdditiveBlending → Las estrellas brillan al sumarse
+============================================ */
+function crearEstrellasFondo() {
+    const starGeometry = new THREE.BufferGeometry();
+    const starCount = 8000;
+
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
+    const sizes = new Float32Array(starCount);
+
+    for (let i = 0; i < starCount; i++) {
+        const i3 = i * 3;
+        // Posición aleatoria en un cubo de 600x600x600
+        positions[i3] = (Math.random() - 0.5) * 600;
+        positions[i3 + 1] = (Math.random() - 0.5) * 600;
+        positions[i3 + 2] = (Math.random() - 0.5) * 600;
+
+        // Color azul-morado brillante para estrellas
+        const starColor = new THREE.Color();
+        starColor.setHSL(Math.random() * 0.2 + 0.75, 0.8, 0.9);
+        colors[i3] = starColor.r;
+        colors[i3 + 1] = starColor.g;
+        colors[i3 + 2] = starColor.b;
+        
+        // Tamaño aleatorio entre 0.5 y 2.0
+        sizes[i] = Math.random() * 1.5 + 0.5;
+    }
+
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    starGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    starGeometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+    const starMaterial = new THREE.PointsMaterial({
+        size: 0.8,
+        vertexColors: true, // Usa los colores definidos arriba
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending // Efecto de brillo
+    });
+
+    const stars = new THREE.Points(starGeometry, starMaterial);
+    scene.add(stars);
+    return stars;
+}
+
+// Guardamos referencia para animarlas después
+const backgroundStars = crearEstrellasFondo();
+
+/* ============================================
+   SECCIÓN 3: GALAXIA ESPIRAL
+   ============================================
+   Función: generateGalaxy()
+   Propósito: Crea una galaxia espiral con partículas coloridas
+   
+   Parámetros:
+   - count: 100,000 partículas (más densidad = más impresionante)
+   - size: 0.015 (tamaño pequeño para suavidad)
+   - radius: 8 (radio de la galaxia)
+   - branches: 5 (brazos espirales)
+   - spin: 1.2 (qué tan enrollada está la espiral)
+   - randomness: 0.25 (dispersión de partículas)
+   - randomnessPower: 3 (distribución no uniforme, más realista)
+   - insideColor: #ff0066 (rosa intenso en el centro)
+   - outsideColor: #6600ff (morado en los bordes)
+   
+   Fórmula de la espiral:
+   - branchAngle: Divide el círculo en 5 secciones (brazos)
+   - spinAngle: Gira según el radio (efecto espiral)
+   - randomX/Y/Z: Añade imperfección natural
+   
+   Colores:
+   - lerp() → Interpola gradualmente de insideColor a outsideColor
+   - Las partículas del centro son rosas, las de afuera moradas
+============================================ */
+let galaxy;
+const parameters = {
+    count: 100000,
+    size: 0.015,
+    radius: 8,
+    branches: 5,
+    spin: 1.2,
+    randomness: 0.25,
+    randomnessPower: 3,
+    insideColor: "#ff0066",
+    outsideColor: "#6600ff",
+    rotationSpeed: 0.0008
+};
+
+function generateGalaxy() {
+    // Si ya existe una galaxia, la eliminamos para recrearla
+    if (galaxy) {
+        scene.remove(galaxy);
+        galaxy.geometry.dispose(); // Libera memoria GPU
+        galaxy.material.dispose();
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(parameters.count * 3);
+    const colors = new Float32Array(parameters.count * 3);
+    const sizes = new Float32Array(parameters.count);
+
+    const colorInside = new THREE.Color(parameters.insideColor);
+    const colorOutside = new THREE.Color(parameters.outsideColor);
+
+    for (let i = 0; i < parameters.count; i++) {
+        const i3 = i * 3;
+
+        // Radio aleatorio (distancia al centro)
+        const radius = Math.random() * parameters.radius;
+        
+        // Ángulo de giro según el radio (efecto espiral)
+        const spinAngle = radius * parameters.spin;
+        
+        // Ángulo del brazo (divide en 5 partes iguales)
+        const branchAngle = ((i % parameters.branches) / parameters.branches) * Math.PI * 2;
+
+        // Randomness con distribución de potencia (más realista)
+        // Math.pow() hace que haya más partículas cerca del centro del brazo
+        const randomX = Math.pow(Math.random(), parameters.randomnessPower) * 
+                       (Math.random() < 0.5 ? 1 : -1) * parameters.randomness * radius;
+        const randomY = Math.pow(Math.random(), parameters.randomnessPower) * 
+                       (Math.random() < 0.5 ? 1 : -1) * parameters.randomness * radius * 0.3;
+        const randomZ = Math.pow(Math.random(), parameters.randomnessPower) * 
+                       (Math.random() < 0.5 ? 1 : -1) * parameters.randomness * radius;
+
+        // Posición final: espiral + randomness
+        positions[i3] = Math.cos(branchAngle + spinAngle) * radius + randomX;
+        positions[i3 + 1] = randomY; // Altura aleatoria (grosor del disco)
+        positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * radius + randomZ;
+
+        // Gradiente de color: centro rosa → borde morado
+        const mixed = colorInside.clone().lerp(colorOutside, radius / parameters.radius);
+        colors[i3] = mixed.r;
+        colors[i3 + 1] = mixed.g;
+        colors[i3 + 2] = mixed.b;
+        
+        // Tamaño variable para profundidad visual
+        sizes[i] = Math.random() * 0.5 + 0.5;
+    }
+
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+
+    const material = new THREE.PointsMaterial({
+        size: parameters.size,
+        vertexColors: true,
+        blending: THREE.AdditiveBlending, // Brillo acumulativo
+        depthWrite: false, // No oculta partículas detrás (transparencia correcta)
+        transparent: true,
+        opacity: 0.9
+    });
+
+    galaxy = new THREE.Points(geometry, material);
+    scene.add(galaxy);
+}
+
+generateGalaxy();
+
+/* ============================================
+   SECCIÓN 4: CORAZÓN 3D CENTRAL
+   ============================================
+   Propósito: Corazón matemático en el centro de la escena
+   
+   Fórmula del corazón (ecuación paramétrica):
+   x = 16sin³(t)
+   y = 13cos(t) - 5cos(2t) - 2cos(3t) - cos(4t)
+   
+   Adaptaciones:
+   - Escalado: ×0.18 para tamaño apropiado
+   - Elevación: y + 2.5 para centrar visualmente
+   - Profundidad z: aleatoria para volumen 3D
+   - s: factor de escala aleatorio para variación
+   
+   Colores: setHSL(0.95-1.03, 0.9, 0.5-0.8)
+   → Tonos rosas con saturación alta
+   
+   5,000 puntos para suavidad visual
+============================================ */
+const heartGeometry = new THREE.BufferGeometry();
+const hPos = [], hCol = [], hSizes = [];
+
+for (let i = 0; i < 5000; i++) {
+    const t = Math.random() * Math.PI * 2; // Ángulo alrededor del corazón
+    const s = Math.random() * 0.6 + 0.4;   // Escala individual (0.4 a 1.0)
+    const layer = Math.random();            // Capa para profundidad
+
+    // Ecuación paramétrica del corazón
+    let x = 17 * Math.pow(Math.sin(t), 3);
+    let y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+    let z = (Math.random() - 0.5) * 2 * (1 - layer * 0.5); // Profundidad variable
+
+    // Escalado y posicionamiento
+    x *= s * 0.18;
+    y *= s * 0.18;
+    z *= s * 0.18;
+
+    hPos.push(x, y + 2.5, z); // +2.5 para centrar en pantalla
+
+    // Color rosa con variaciones
+    let c = new THREE.Color();
+    c.setHSL(0.95 + Math.random() * 0.08, 0.9, 0.5 + Math.random() * 0.3);
+    hCol.push(c.r, c.g, c.b);
+    
+    hSizes.push(Math.random() * 0.15 + 0.08);
+}
+
+heartGeometry.setAttribute("position", new THREE.Float32BufferAttribute(hPos, 3));
+heartGeometry.setAttribute("color", new THREE.Float32BufferAttribute(hCol, 3));
+heartGeometry.setAttribute("size", new THREE.Float32BufferAttribute(hSizes, 1));
+
+const heartMaterial = new THREE.PointsMaterial({ 
+    size: 0.12, 
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    opacity: 0.95
+});
+const heart = new THREE.Points(heartGeometry, heartMaterial);
+scene.add(heart);
+
+/* =================== FRASES PERSONALIZADAS PARA MARIANELA =================== */
+const frases = [
+    "Marianela Vega", "Mi estrella", "Te amo", "Mi universo", "Mi todo",
+    "Eres mágica", "Mi reina", "Mi amor", "Mi cielo", "Mi galaxia",
+    "Bella", "Preciosa", "Mi luz", "Mi sueño", "Mi eternidad",
+    "Marianela", "Mi corazón", "Mi vida", "Mi razón", "Mi destino",
+    "Mi angel", "Mi tesoro", "Mi paz", "Mi felicidad", "Mi inspiración",
+    "Mi compañera", "Mi alma gemela", "Mi refugio", "Mi hogar", "Mi todo"
+];
+
+function crearTexto(msg, size=1.8) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+
+    // Texto con efecto de brillo (shadowBlur) - SIN FONDO
+    ctx.shadowColor = "#ff1493";
+    ctx.shadowBlur = 30;
+    ctx.font = "bold 80px 'Dancing Script', cursive";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ff69b4";
+    ctx.fillText(msg, canvas.width / 2, canvas.height / 2);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.minFilter = THREE.LinearFilter;
+    const material = new THREE.SpriteMaterial({ 
+        map: texture, 
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        opacity: 0.9  // Añadido: transparencia del sprite completo
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(size * 5, size * 1.25, 1);
+    return sprite;
+}
+
+let textoSprites = [];
+for (let i = 0; i < 120; i++) {
+    let frase = frases[Math.floor(Math.random() * frases.length)];
+    let t = crearTexto(frase, 0.8 + Math.random() * 1.2);
+    
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 15 + Math.random() * 35;
+    
+    let x = r * Math.sin(phi) * Math.cos(theta);
+    let y = r * Math.sin(phi) * Math.sin(theta);
+    let z = r * Math.cos(phi);
+
+    if (Math.abs(x) < 6 && Math.abs(y - 2.5) < 6 && Math.abs(z) < 6) {
+        x += 8;
+    }
+
+    t.position.set(x, y, z);
+    scene.add(t);
+    textoSprites.push({ 
+        sprite: t, 
+        originalY: y, 
+        speed: Math.random() * 0.002 + 0.001 
+    });
+}
+
+/* ============================================
+   SECCIÓN 6: FOTOS FLOTANTES
+   ============================================
+   Propósito: Imágenes románticas distribuidas en el espacio
+   
+   Loader: THREE.TextureLoader carga imágenes desde URLs
+   
+   URLs de imágenes (usando postimg.cc como hosting):
+   - 3 imágenes que se repiten aleatoriamente
+   
+   Cada foto tiene:
+   - scale: Tamaño variable (1.2 a 2.7)
+   - rotationSpeed: Rotación lenta sobre sí misma
+   - floatSpeed: Velocidad de movimiento vertical
+   - floatOffset: Fase inicial para movimiento desincronizado
+   
+   Distribución: Esférica (mismo método que frases)
+============================================ */
+const loader = new THREE.TextureLoader();
+const urls = [
+    "imagen1.jpeg",
+    "imagen2.jpeg",
+    "imagen3.jpeg",
+    "imagen4.png",
+    "imagen5.jpeg",
+    "imagen6.jpeg",
+];
+
+let fotoSprites = [];
+
+for (let i = 0; i < 40; i++) {
+    const texture = loader.load(urls[i % urls.length]);
+    const material = new THREE.SpriteMaterial({ 
+        map: texture, 
+        transparent: true,
+        opacity: 0.90,
+        blending: THREE.AdditiveBlending
+    });
+    const sprite = new THREE.Sprite(material);
+
+    const scale = 2 + Math.random() * 1.5;
+    sprite.scale.set(scale, scale, 1);
+
+    // Distribución esférica
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 12 + Math.random() * 30;
+
+    let x = r * Math.sin(phi) * Math.cos(theta);
+    let y = r * Math.sin(phi) * Math.sin(theta);
+    let z = r * Math.cos(phi);
+
+    // Evitar choque con corazón
+    if (Math.abs(x) < 6 && Math.abs(y - 2.5) < 6 && Math.abs(z) < 6) {
+        x += 9;
+    }
+    
+    sprite.position.set(x, y, z);
+    
+    // Datos para animación individual
+    sprite.userData = { 
+        rotationSpeed: (Math.random() - 0.5) * 0.01,
+        floatSpeed: Math.random() * 0.003 + 0.001,
+        floatOffset: Math.random() * Math.PI * 2
+    };
+
+    scene.add(sprite);
+    fotoSprites.push(sprite);
+}
+
+/* ============================================
+   SECCIÓN 7: CÁMARA Y RENDERIZADOR
+   ============================================
+   Cámara:
+   - PerspectiveCamera: Vista en perspectiva (realista)
+   - 75° FOV: Campo de visión amplio
+   - near: 0.1, far: 800 → Rango de visión
+   - Posición inicial: (12, 15, 25) → Vista diagonal elevada
+   
+   Renderer:
+   - WebGLRenderer: Usa aceleración GPU
+   - antialias: true → Bordes suaves
+   - setPixelRatio: Ajusta para pantallas Retina/HD
+   - setClearColor: Color de fondo #000011 (negro azulado)
+   
+   Controls:
+   - OrbitControls: Permite rotar con mouse/touch
+   - enableDamping: Movimiento suave con inercia
+   - autoRotate: Gira automáticamente lentamente
+============================================ */
+const sizes = { width: window.innerWidth, height: window.innerHeight };
+const camera = new THREE.PerspectiveCamera(75, sizes.width / sizes.height, 0.1, 800);
+camera.position.set(12, 15, 25);
+scene.add(camera);
+
+const canvasEl = document.querySelector('.webgl');
+const renderer = new THREE.WebGLRenderer({ 
+    canvas: canvasEl, 
+    antialias: true,
+    alpha: true
+});
+renderer.setSize(sizes.width, sizes.height);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0x000011, 1);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.5;
+controls.maxDistance = 60; // No puede alejarse más
+controls.minDistance = 5;  // No puede acercarse más
+
+/* ============================================
+   SECCIÓN 8: BUCLE DE ANIMACIÓN
+   ============================================
+   Función: tick()
+   Se ejecuta 60 veces por segundo (requestAnimationFrame)
+   
+   Animaciones:
+   1. Galaxy: Rotación lenta sobre eje Y
+   2. Heart: Rotación + flotación vertical senoidal
+   3. Textos: Siempre miran a cámara + movimiento ondulante
+   4. Fotos: Rotación propia + flotación vertical
+   5. Estrellas: Rotación muy lenta para parallax
+   6. Controls: Actualización de controles de órbita
+   
+   THREE.Clock: Lleva tiempo exacto para animaciones consistentes
+============================================ */
+const clock = new THREE.Clock();
+
+function tick() {
+    const elapsedTime = clock.getElapsedTime();
+    
+    // 1. Rotación continua de la galaxia
+    galaxy.rotation.y += parameters.rotationSpeed;
+    
+    // 2. Corazón: rota y flota suavemente
+    heart.rotation.y += 0.003;
+    heart.position.y = 2.5 + Math.sin(elapsedTime * 0.5) * 0.3;
+    
+    // 3. Textos: siempre miran a cámara + movimiento ondulante
+    textoSprites.forEach(item => {
+        item.sprite.lookAt(camera.position);
+        item.sprite.position.y = item.originalY + 
+            Math.sin(elapsedTime * item.speed + item.sprite.position.x) * 0.5;
+    });
+    
+    // 4. Fotos: rotación propia + flotación
+    fotoSprites.forEach(sprite => {
+        sprite.rotation.z += sprite.userData.rotationSpeed;
+        sprite.position.y += Math.sin(
+            elapsedTime * sprite.userData.floatSpeed + 
+            sprite.userData.floatOffset
+        ) * 0.002;
+    });
+    
+    // 5. Estrellas de fondo: rotación muy lenta (efecto parallax)
+    backgroundStars.rotation.y += 0.0002;
+
+    // 6. Actualizar controles y renderizar
+    controls.update();
+    renderer.render(scene, camera);
+    
+    // Solicitar siguiente frame (bucle infinito)
+    requestAnimationFrame(tick);
+}
+tick();
+
+/* ============================================
+   SECCIÓN 9: RESPONSIVE (REDIMENSIONAMIENTO)
+   ============================================
+   Evento: resize del window
+   Actualiza:
+   - Tamaño del renderizador
+   - Aspect ratio de la cámara
+   - Matriz de proyección (para no deformar)
+============================================ */
+window.addEventListener('resize', () => {
+    sizes.width = window.innerWidth;
+    sizes.height = window.innerHeight;
+    camera.aspect = sizes.width / sizes.height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(sizes.width, sizes.height);
+});
+
+/* ============================================
+   SECCIÓN 10: INTERACTIVIDAD DE INICIO
+   ============================================
+   Elementos:
+   - musica: Elemento <audio> del DOM
+   - inicio: Pantalla de inicio del DOM
+   
+   Proceso al hacer clic:
+   1. Crear 50 partículas "sparkle" dinámicamente
+   2. Al clickear:
+      a. Añade clase "hidden" (transición CSS)
+      b. Establece volumen al 50%
+      c. Reproduce música (con manejo de error por políticas de autoplay)
+      d. Después de 1s, oculta completamente el elemento
+   
+   NOTA IMPORTANTE: Los navegadores modernos bloquean autoplay
+   de audio hasta que el usuario interactúa. Por eso se necesita
+   la pantalla de inicio con clic obligatorio.
+============================================ */
+const musica = document.getElementById("musica-fondo");
+const inicio = document.getElementById("inicio");
+
+// Crear partículas de inicio dinámicamente
+for (let i = 0; i < 50; i++) {
+    const sparkle = document.createElement('div');
+    sparkle.className = 'sparkle';
+    sparkle.style.left = Math.random() * 100 + '%';
+    sparkle.style.animationDuration = (Math.random() * 3 + 2) + 's';
+    sparkle.style.animationDelay = Math.random() * 2 + 's';
+    sparkle.style.width = (Math.random() * 4 + 2) + 'px';
+    sparkle.style.height = sparkle.style.width;
+    inicio.appendChild(sparkle);
+}
+
+// Evento de clic en pantalla de inicio
+inicio.addEventListener("click", () => {
+    inicio.classList.add("hidden");
+    musica.volume = 0.5;
+    
+    // Reproducir con manejo de error (por si el navegador bloquea)
+    musica.play().catch(e => console.log("Audio autoplay prevented:", e));
+    
+    // Eliminar del DOM después de la transición
+    setTimeout(() => {
+        inicio.style.display = 'none';
+    }, 1000);
+});
+</script>
+</body>
+</html>
